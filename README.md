@@ -39,7 +39,7 @@ python train.py roberta reason-roberta                              # or train t
 streamlit run app.py
 ```
 
-Without the models the dashboard still opens; only "Try a tweet" and "My own CSV" need them.
+Without the models the dashboard still opens; only "Test a tweet" and "My CSV" need them.
 The dataset downloads itself on first use.
 
 | Command | What it does |

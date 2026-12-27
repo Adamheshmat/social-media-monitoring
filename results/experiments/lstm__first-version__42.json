@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "first version", "seed": 42, "settings": {}, "val_macro_f1": 0.7428327459734518, "val_accuracy": 0.7951469902006533, "minutes": 1.2}

@@ -1,0 +1,1 @@
+{"model": "reason-roberta", "trial": "trust labels", "seed": 42, "settings": {"trust_labels": true}, "val_macro_f1": 0.6390617332450524, "val_accuracy": 0.6786764705882353, "minutes": 4.3}

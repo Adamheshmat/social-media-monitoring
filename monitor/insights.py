@@ -47,6 +47,38 @@ def metro(location):
     return next((name for name, pattern in _METROS if pattern.search(location)), None)
 
 
+# Region of each metro above, and of the time zones Twitter users pick in their settings.
+# "Quito" and "Atlantic Time (Canada)" are left out: the people who picked them and also name
+# a city mostly name New York, Washington or Boston, so the zone does not show the place.
+METRO_REGIONS = {
+    "US East": ["Washington DC", "New York", "Boston", "Philadelphia", "Atlanta", "Raleigh-Durham", "Charlotte",
+                "Miami", "Orlando", "Baltimore", "Pittsburgh"],
+    "US Central": ["Chicago", "Dallas", "Austin", "Houston", "Nashville"],
+    "US Mountain": ["Denver", "Phoenix"],
+    "US West": ["San Francisco Bay", "Los Angeles", "San Diego", "Seattle", "Las Vegas", "Portland OR"],
+    "Outside the US": ["London", "Toronto"],
+}
+_METRO_REGION = {city: region for region, cities in METRO_REGIONS.items() for city in cities}
+_ZONE_REGION = {
+    "Eastern Time (US & Canada)": "US East", "America/New_York": "US East", "Indiana (East)": "US East",
+    "Central Time (US & Canada)": "US Central", "America/Chicago": "US Central",
+    "Mountain Time (US & Canada)": "US Mountain", "Arizona": "US Mountain", "America/Denver": "US Mountain",
+    "Pacific Time (US & Canada)": "US West", "America/Los_Angeles": "US West",
+    "Alaska": "US West", "Hawaii": "US West",
+}
+_UNRELIABLE_ZONES = {"Quito", "Atlantic Time (Canada)"}
+
+
+def region(location, timezone):
+    """Broad region: from the named city if there is one, otherwise from the time zone."""
+    city = metro(location)
+    if city:
+        return _METRO_REGION[city]
+    if not isinstance(timezone, str) or timezone in _UNRELIABLE_ZONES:
+        return None
+    return _ZONE_REGION.get(timezone, "Outside the US")
+
+
 def sentiment_counts(df, by):
     counts = pd.crosstab(df[by], df.sentiment).reindex(
         columns=["negative", "neutral", "positive"], fill_value=0)

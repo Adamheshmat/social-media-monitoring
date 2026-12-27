@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "twice as wide", "seed": 43, "settings": {"hidden": 256}, "val_macro_f1": 0.7541579729956592, "val_accuracy": 0.8007466168922072, "minutes": 3.4}

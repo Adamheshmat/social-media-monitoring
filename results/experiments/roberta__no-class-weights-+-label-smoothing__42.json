@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "no class weights + label smoothing", "seed": 42, "settings": {"balance": false, "smoothing": 0.1}, "val_macro_f1": 0.8220230359406181, "val_accuracy": 0.8651423238450769, "minutes": 6.7}

@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "frozen word vectors", "seed": 44, "settings": {"freeze": true}, "val_macro_f1": 0.7323434976766817, "val_accuracy": 0.7830144657022865, "minutes": 2.3}

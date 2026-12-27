@@ -23,3 +23,11 @@ def test_empty_tweet_is_rejected():
     app.button[0].click().run()
     assert not app.exception
     assert app.warning[0].value == "Write a tweet first."
+
+
+def test_platform_tab_compares_the_same_brand_on_both_sites():
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
+    app.selectbox[0].set_value("Virgin America").run()
+    assert not app.exception
+    text = next(m.value for m in app.markdown if "On Twitter" in m.value)
+    assert "tweets about Virgin America" in text and "**36%**" in text and "**29%**" in text

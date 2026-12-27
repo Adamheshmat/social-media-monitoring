@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "trust labels", "seed": 43, "settings": {"trust_labels": true}, "val_macro_f1": 0.7572616574918515, "val_accuracy": 0.8068128791413905, "minutes": 1.7}

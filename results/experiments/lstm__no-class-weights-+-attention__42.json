@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "no class weights + attention", "seed": 42, "settings": {"balance": false, "pooling": "attention"}, "val_macro_f1": 0.7632319928548461, "val_accuracy": 0.8161455902939804, "minutes": 1.8}

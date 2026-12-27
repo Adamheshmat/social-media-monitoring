@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "attention pooling", "seed": 42, "settings": {"pooling": "attention"}, "val_macro_f1": 0.7603257792257933, "val_accuracy": 0.811012599160056, "minutes": 2.6}

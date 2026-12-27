@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "all three + sentiment start", "seed": 43, "settings": {"base": "cardiffnlp/twitter-roberta-base-sentiment-latest", "balance": false, "trust_labels": true, "smoothing": 0.1}, "val_macro_f1": 0.8287229526467955, "val_accuracy": 0.8693420438637424, "minutes": 6.8}

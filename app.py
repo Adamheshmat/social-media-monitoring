@@ -7,8 +7,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from monitor.data import ROOT, SENTIMENTS, load_mentions
-from monitor.insights import (ad_suggestions, alerts, audience_groups, distinctive_phrases, metro,
-                              sentiment_counts)
+from monitor.insights import (METRO_REGIONS, ad_suggestions, alerts, audience_groups, distinctive_phrases, metro,
+                              region, sentiment_counts)
+from monitor.reviews import CABINS, load_reviews
 
 COLORS = {"negative": "#b8432f", "neutral": "#c4c4be", "positive": "#1f6ca8"}
 LABEL_COLORS = {"negative": "white", "neutral": "#1c1c1a", "positive": "white"}
@@ -27,6 +28,13 @@ h3 {font-size: 1.05rem !important; padding: 1.25rem 0 .25rem !important;}
 @st.cache_data
 def dataset():
     return load_mentions()
+
+
+@st.cache_data
+def reviews():
+    """Skytrax reviews. `sentiment` here means: would the reviewer recommend the airline?"""
+    df = load_reviews()
+    return df.assign(sentiment=df.recommended.map({True: "positive", False: "negative"}))
 
 
 @st.cache_resource(show_spinner="Loading the models")
@@ -110,6 +118,45 @@ def sentiment_bars(counts, key):
     show(layout(fig, 50 + 30 * len(counts), barmode="stack", plot_bgcolor="white"), key)
 
 
+def recommend_bars(df, by, key, order=None, min_reviews=10):
+    """Share of reviewers who would not recommend the airline, one bar per group."""
+    groups = df.groupby(by).recommended.agg(["mean", "size"])
+    groups = groups[groups["size"] >= min_reviews]
+    groups = groups.reindex([g for g in order if g in groups.index]) if order else groups.nlargest(8, "size")
+    if groups.empty:
+        st.write("Too few reviews.")
+        return
+    groups = groups[::-1]
+    fig = go.Figure(go.Bar(y=[f"{g} ({n:,})" for g, n in groups["size"].items()], x=(1 - groups["mean"]) * 100,
+                           orientation="h", marker_color=COLORS["negative"], texttemplate="%{x:.0f}%",
+                           textposition="outside", cliponaxis=False,
+                           hovertemplate="%{y}: %{x:.1f}% would not recommend<extra></extra>"))
+    fig.update_xaxes(visible=False, range=[0, 112])
+    fig.update_yaxes(ticksuffix="  ")
+    show(layout(fig, 20 + 28 * len(groups), plot_bgcolor="white"), key)
+
+
+def platform_chart(tweets, ratings):
+    """Two dots per airline: unhappy share on Twitter and on Skytrax."""
+    share = pd.DataFrame({"Twitter": tweets.sentiment.eq("negative").groupby(tweets.brand).mean() * 100,
+                          "Skytrax": (~ratings.recommended).groupby(ratings.brand).mean() * 100})
+    share = share.sort_values("Twitter")
+    fig = go.Figure()
+    for airline, row in share.iterrows():
+        fig.add_shape(type="line", x0=row.Twitter, x1=row.Skytrax, y0=airline, y1=airline,
+                      line=dict(color="#c4c4be", width=2), layer="below")
+    for platform, label, meaning, fill in (
+            ("Twitter", "negative tweets", "of tweets are negative", INK),
+            ("Skytrax", "reviewers who would not recommend it", "of reviewers would not recommend it", "white")):
+        fig.add_scatter(x=share[platform], y=share.index, name=f"{platform}: {label}",
+                        mode="markers", marker=dict(size=12, color=fill, line=dict(color=INK, width=2)),
+                        hovertemplate="%{y}: %{x:.0f}% " + meaning + "<extra>" + platform + "</extra>")
+    fig.update_xaxes(range=[0, 100], ticksuffix="%", gridcolor="#e6e6e2", nticks=6)
+    fig.update_yaxes(ticksuffix="  ")
+    show(layout(fig, 290, plot_bgcolor="white"), "platforms")
+    return share
+
+
 def summary(tweets, name):
     """The main finding, as a sentence somebody could read out."""
     share = tweets.sentiment.value_counts(normalize=True).reindex(SENTIMENTS, fill_value=0) * 100
@@ -162,19 +209,25 @@ if source == "My CSV":
     note = ("Sentiment and complaint reasons are predicted by the model. It learned the reasons from airline tweets, "
             "so ignore them for other businesses. Times without a zone are read as UTC.")
 else:
-    page_title.title("What people tweeted at six US airlines, 17–24 February 2015", anchor=False)
+    page_title.title("What people say about six US airlines", anchor=False)
     everything = dataset()
-    note = "Sentiment and complaint reasons on these tweets were labelled by people, not by the model."
+    note = "Tweets from 17–24 February 2015. People labelled the sentiment and complaint reasons, not the model."
 many = everything.brand.nunique() > 1
 brand = top[1].selectbox("Brand", ["All brands", *sorted(everything.brand.unique())])
 df = everything if brand == "All brands" else everything[everything.brand == brand]
-name = brand if brand != "All brands" else (f"{everything.brand.nunique()} brands" if many else everything.brand.iloc[0])
+name = brand if brand != "All brands" else ((f"{everything.brand.nunique()} brands" if source == "My CSV" else "the six airlines") if many else everything.brand.iloc[0])
 has_time = df.created.notna().any()
 has_place = df.location.notna().any()
 
-tabs = st.tabs(["Overview", "Audience", "Complaint spikes", "Advertising", "Test a tweet", "Accuracy"])
+two_platforms = source == "Airline tweets"
+rated = reviews() if two_platforms else None
+if two_platforms and brand != "All brands":
+    rated = rated[rated.brand == brand]
+names = ["Overview", *(["Twitter vs Skytrax"] if two_platforms else []), "Audience", "Complaint spikes",
+         "Advertising", "Test a tweet", "Accuracy"]
+tabs = dict(zip(names, st.tabs(names)))
 
-with tabs[0]:
+with tabs["Overview"]:
     st.markdown(summary(df, name))
     st.caption(note)
     if many:
@@ -205,7 +258,26 @@ with tabs[0]:
                                 "brand": "Brand", "sentiment": "Sentiment", "reason": "Complaint reason",
                                 "text": st.column_config.TextColumn("Tweet", width="large")})
 
-with tabs[1]:
+if two_platforms:
+    with tabs["Twitter vs Skytrax"]:
+        st.markdown(f"On Twitter, **{df.sentiment.eq('negative').mean():.0%}** of {len(df):,} tweets about {name} are "
+                    f"negative. On the review site Skytrax, **{(~rated.recommended).mean():.0%}** of {len(rated):,} "
+                    "reviewers would not recommend the airline they flew with.")
+        heading("Unhappy customers on each platform")
+        platform_chart(everything, reviews())
+        st.caption(f"The two measures are not the same thing, so compare the order of the airlines, not the exact "
+                   f"numbers. Reviews are from {reviews().created.min():%Y} to {reviews().created.max():%B %Y}, "
+                   "the tweets from one week.")
+        left, right = st.columns(2, gap="large")
+        with left:
+            heading("Words that set complaints apart on Twitter")
+            st.write(word_list(df, "negative"))
+        with right:
+            heading("Words that set complaints apart on Skytrax")
+            st.write(word_list(rated, "negative"))
+        st.caption("Number of tweets or reviews in brackets.")
+
+with tabs["Audience"]:
     left, right = st.columns(2, gap="large")
     with left:
         heading("Type of tweet")
@@ -222,6 +294,15 @@ with tabs[1]:
             show(layout(fig, 200, plot_bgcolor="white"), "hours")
         else:
             st.write("This file has no usable `created` times.")
+    if two_platforms:
+        heading("Home region")
+        regions = pd.Series([region(*pair) for pair in zip(df.location, df.timezone)], index=df.index)
+        by_region = sentiment_counts(df.assign(region=regions).dropna(subset=["region"]), "region")
+        by_region = by_region.reindex([r for r in METRO_REGIONS if r in by_region.index])
+        by_region.index = [f"{r} ({n:,})" for r, n in by_region.mentions.items()]
+        sentiment_bars(by_region, "regions")
+        st.caption(f"From the city in the author's profile or, failing that, their time zone. "
+                   f"Covers {regions.notna().mean():.0%} of tweets.")
     heading("Home city")
     if has_place:
         places = df.assign(metro=df.location.map(metro)).dropna(subset=["metro"])
@@ -235,8 +316,25 @@ with tabs[1]:
                        "in their profile. The rest are left out.")
     else:
         st.write("This file has no `location` column.")
+    if two_platforms:
+        st.divider()
+        st.markdown(f"**Who writes the Skytrax reviews of {name}.** Bars show the share who would not recommend the airline, "
+                    "with the number of reviews in brackets. Groups under 10 reviews are left out.")
+        left, right = st.columns(2, gap="large")
+        with left:
+            heading("Cabin")
+            recommend_bars(rated, "cabin", "cabins", CABINS)
+            if brand in ("All brands", "JetBlue"):
+                jetblue = reviews().query("brand == 'JetBlue'").cabin
+                st.caption(f"Few JetBlue reviews state the cabin ({jetblue.count()} of {len(jetblue)}).")
+            heading("Travelling")
+            recommend_bars(rated, "traveller", "travellers")
+            st.caption(f"Only {rated.traveller.notna().sum()} of {len(rated):,} reviews say this, all from June 2015 or later.")
+        with right:
+            heading("Home country")
+            recommend_bars(rated, "country", "countries")
 
-with tabs[2]:
+with tabs["Complaint spikes"]:
     if not has_time:
         st.write("This file has no usable `created` times, so spikes can't be found.")
     else:
@@ -271,7 +369,7 @@ with tabs[2]:
         st.caption("Tweets are counted in six-hour periods, US Eastern time. A period is a spike when it has at least 10 "
                    "negative tweets and more than the previous 48 hours' average plus two standard deviations.")
 
-with tabs[3]:
+with tabs["Advertising"]:
     heading("Cities ranked for advertising")
     ideas = ad_suggestions(df) if has_place else pd.DataFrame()
     if ideas.empty:
@@ -287,7 +385,7 @@ with tabs[3]:
         st.caption("Ranked by tweets × share not complaining. Shares for cities with few tweets are pulled towards the "
                    "average. We have no advertising results, so this ranking is untested.")
 
-with tabs[4]:
+with tabs["Test a tweet"]:
     with st.form("try", border=False):
         text = st.text_area("Tweet", "@united two hours on the tarmac and now you lost my bag. Great job.",
                             max_chars=500)
@@ -318,7 +416,7 @@ with tabs[4]:
             st.caption("Darker underline: the word mattered more. Dotted: it pointed the other way. "
                        "We test each word by deleting it and asking the model again. @names are hidden from the model.")
 
-with tabs[5]:
+with tabs["Accuracy"]:
     path = ROOT / "results" / "metrics.json"
     if not path.exists():
         st.write("No results yet. Run `python train.py`, then `python evaluate.py`.")
@@ -336,5 +434,13 @@ with tabs[5]:
             st.dataframe(rows.set_axis(["Model", "Accuracy", "Macro F1", "Weighted F1", "Runs averaged"], axis=1)
                          .style.format(precision=3), hide_index=True, width="stretch")
             st.image(str(ROOT / "results" / "figures" / figure), width="stretch" if key == "sentiment" else 640)
+        heading("The tweet model on Skytrax reviews")
+        test = metrics["reviews"]
+        rows = pd.DataFrame(test["methods"].values())[["name", "accuracy", "macro_f1", "auc"]]
+        st.dataframe(rows.set_axis(["Method", "Accuracy", "Macro F1", "AUC"], axis=1).style.format(precision=3),
+                     hide_index=True, width="stretch")
+        st.write(f"The model learned from tweets only. Here it reads {test['reviews']:,} reviews and we check whether "
+                 "its mood matches the reviewer's own answer to \"would you recommend this airline?\". It is too "
+                 "gloomy: when it is wrong, the reviewer was usually happier than it thought.")
         st.caption("Macro F1 gives the three sentiments equal weight. Accuracy alone flatters the models, because "
                    "63% of the tweets are negative.")

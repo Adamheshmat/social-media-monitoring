@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "no class weights + attention", "seed": 44, "settings": {"balance": false, "pooling": "attention"}, "val_macro_f1": 0.761675977358018, "val_accuracy": 0.8184787680821278, "minutes": 1.8}

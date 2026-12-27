@@ -3,8 +3,9 @@ import pytest
 import torch
 
 from monitor.data import CORRUPTED, REASONS, clean_text, load_mentions, load_splits, repair
-from monitor.insights import ad_suggestions, alerts, audience_groups, distinctive_phrases, metro
+from monitor.insights import METROS, ad_suggestions, alerts, audience_groups, distinctive_phrases, metro, region
 from monitor.predict import Monitor
+from monitor.reviews import load_reviews, load_traveller_splits, mood_by_sentence, sentences
 from monitor.rnn import RNNClassifier, tokenize
 
 
@@ -113,3 +114,30 @@ def test_explain_finds_the_deciding_word_even_when_the_model_is_certain():
     assert label == "negative"
     assert max(words, key=lambda w: w[1])[0] == "lost"
     assert dict(words)["lost"] > 1
+
+
+def test_reviews_cover_the_six_airlines_and_do_not_repeat():
+    df = load_reviews()
+    assert set(df.brand) == set(load_mentions().brand)
+    assert df.clean.is_unique
+    parts = load_traveller_splits()
+    assert pd.concat(parts.values()).clean.is_unique
+
+
+def test_mood_is_averaged_over_sentences_per_review():
+    assert sentences("Great crew here. Wow! Food was cold.") == ["Great crew here. Wow!", "Food was cold."]
+
+    def probs(texts):
+        good = [float("Great" in t) for t in texts]
+        return pd.DataFrame({"positive": good, "negative": [1 - g for g in good]})
+
+    assert mood_by_sentence(["Great crew here. Food was cold.", "Great flight all round."], probs).tolist() == [0, 1]
+
+
+def test_region_prefers_the_city_and_skips_unreliable_time_zones():
+    assert region("Seattle, WA", "Eastern Time (US & Canada)") == "US West"
+    assert region(None, "Central Time (US & Canada)") == "US Central"
+    assert region("Earth", "Amsterdam") == "Outside the US"
+    assert region(None, "Quito") is None
+    assert region(None, None) is None
+    assert all(region(city.replace(" OR", ", OR"), None) for city, _ in METROS if city not in ("San Francisco Bay", "Raleigh-Durham"))

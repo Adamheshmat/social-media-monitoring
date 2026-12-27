@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "more dropout", "seed": 42, "settings": {"dropout": 0.6}, "val_macro_f1": 0.751040840787352, "val_accuracy": 0.7988800746616892, "minutes": 1.4}

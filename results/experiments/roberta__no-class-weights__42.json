@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "no class weights", "seed": 42, "settings": {"balance": false}, "val_macro_f1": 0.8240055859023804, "val_accuracy": 0.8656089594027064, "minutes": 7.7}

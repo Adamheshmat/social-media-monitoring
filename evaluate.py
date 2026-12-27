@@ -4,9 +4,11 @@ import json
 import matplotlib
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
+from sklearn.metrics import (accuracy_score, classification_report, confusion_matrix, f1_score,
+                             roc_auc_score)
 
 from monitor.data import REASON_LABELS, ROOT, SENTIMENTS, load_mentions
+from monitor.reviews import TRAVELLER_LABELS
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -15,7 +17,8 @@ from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 RESULTS = ROOT / "results"
 FIGURES = RESULTS / "figures"
 NAMES = {"baseline": "TF-IDF + LogReg", "lstm": "BiLSTM", "gru": "BiGRU", "roberta": "RoBERTa",
-         "reason-baseline": "TF-IDF + LogReg", "reason-roberta": "RoBERTa"}
+         "reason-baseline": "TF-IDF + LogReg", "reason-roberta": "RoBERTa",
+         "traveller-baseline": "TF-IDF + LogReg", "traveller-roberta": "RoBERTa"}
 BLUE, INK, MUTED = "#257de0", "#191919", "#666666"
 BLUES = LinearSegmentedColormap.from_list("blues", ["#ffffff", "#cce3fd", "#6aabf1", "#257de0", "#0e3d7e"])
 plt.rcParams.update({"font.family": "sans-serif", "font.size": 11, "text.color": INK,
@@ -119,10 +122,25 @@ def plot_scores(table):
     plt.close(fig)
 
 
+def score_reviews():
+    """How well each method separates recommending from complaining reviewers."""
+    df = pd.read_csv(RESULTS / "predictions" / "reviews.csv")
+    names = {"by_sentence": "Tweet model, sentence by sentence", "opening_only": "Tweet model, opening of the review",
+             "trained_on_reviews": "TF-IDF trained on other airlines' reviews"}
+    out = {"reviews": len(df), "recommended": df.recommended.mean()}
+    out["methods"] = {column: {
+        "name": name, "accuracy": accuracy_score(df.recommended, df[column] > 0),
+        "macro_f1": f1_score(df.recommended, df[column] > 0, average="macro"),
+        "auc": roc_auc_score(df.recommended, df[column])} for column, name in names.items()}
+    out["confusion"] = confusion_matrix(df.recommended, df.by_sentence > 0).tolist()
+    return out
+
+
 def main():
     FIGURES.mkdir(parents=True, exist_ok=True)
     sentiment, first = summarise(["baseline", "lstm", "gru", "roberta"], SENTIMENTS)
     reason, reason_first = summarise(["reason-baseline", "reason-roberta"], REASON_LABELS)
+    traveller, traveller_first = summarise(["traveller-baseline", "traveller-roberta"], TRAVELLER_LABELS)
     shipped = first["roberta"]
     brands = pd.DataFrame({
         "tweets": shipped.groupby("brand").size(),
@@ -134,11 +152,14 @@ def main():
     correct, agreed = shipped.actual == shipped.predicted, agreement == 1
     best_rnn = max(("lstm", "gru"), key=lambda m: sentiment[m]["macro_f1"])
     metrics = {
-        "sentiment": sentiment, "reason": reason, "best_rnn": best_rnn,
+        "sentiment": sentiment, "reason": reason, "traveller": traveller,
+        "reviews": score_reviews(), "best_rnn": best_rnn,
         "gap_roberta_vs_rnn": bootstrap_gap(shipped, first[best_rnn]),
         "gap_rnn_vs_baseline": bootstrap_gap(first[best_rnn], first["baseline"]),
         "gap_reason_roberta_vs_baseline": bootstrap_gap(
             reason_first["reason-roberta"], reason_first["reason-baseline"]),
+        "gap_traveller_roberta_vs_baseline": bootstrap_gap(
+            traveller_first["traveller-roberta"], traveller_first["traveller-baseline"]),
         "label_agreement": {"share_agreed": agreed.mean(), "accuracy_agreed": correct[agreed].mean(),
                             "accuracy_disputed": correct[~agreed].mean()},
         "brand_negative_share": brands.to_dict("index"),
@@ -147,10 +168,14 @@ def main():
     plot_scores(sentiment)
     plot_confusions(sentiment, SENTIMENTS, "sentiment_confusion.png")
     plot_reason_confusion(reason["reason-roberta"], REASON_LABELS)
-    for title, table in (("SENTIMENT", sentiment), ("COMPLAINT REASON", reason)):
+    for title, table in (("SENTIMENT", sentiment), ("COMPLAINT REASON", reason), ("TRAVELLER TYPE", traveller)):
         print(title)
         for r in table.values():
             print(f"  {r['name']:<16} acc {r['accuracy']:.3f}  macro-F1 {r['macro_f1']:.3f}  weighted-F1 {r['weighted_f1']:.3f}  ({r['seeds']} seed)")
+    print("TWEET MODEL ON REVIEWS", {k: round(v, 3) for k, v in metrics["reviews"].items() if k in ("reviews", "recommended")})
+    for r in metrics["reviews"]["methods"].values():
+        print(f"  {r['name']:<42} acc {r['accuracy']:.3f}  macro-F1 {r['macro_f1']:.3f}  AUC {r['auc']:.3f}")
+    print("traveller RoBERTa - baseline, macro-F1 95% interval:", np.round(metrics["gap_traveller_roberta_vs_baseline"], 3))
     print("RoBERTa - best RNN, macro-F1 95% interval:", np.round(metrics["gap_roberta_vs_rnn"], 3))
     print("best RNN - baseline, macro-F1 95% interval:", np.round(metrics["gap_rnn_vs_baseline"], 3))
     print("label agreement:", {k: round(v, 3) for k, v in metrics["label_agreement"].items()})

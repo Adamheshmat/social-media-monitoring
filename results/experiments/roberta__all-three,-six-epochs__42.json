@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "all three, six epochs", "seed": 42, "settings": {"balance": false, "trust_labels": true, "smoothing": 0.1, "epochs": 6}, "val_macro_f1": 0.8254306304246235, "val_accuracy": 0.8702753149790013, "minutes": 10.0}

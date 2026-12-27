@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "attention pooling", "seed": 44, "settings": {"pooling": "attention"}, "val_macro_f1": 0.7551642866288623, "val_accuracy": 0.810079328044797, "minutes": 1.7}

@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "learning rate 1e-5", "seed": 42, "settings": {"lr": 1e-05}, "val_macro_f1": 0.818945022204075, "val_accuracy": 0.8553429771348576, "minutes": 7.7}

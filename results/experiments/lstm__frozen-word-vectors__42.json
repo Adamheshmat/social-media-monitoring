@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "frozen word vectors", "seed": 42, "settings": {"freeze": true}, "val_macro_f1": 0.7389779323959207, "val_accuracy": 0.7788147456836211, "minutes": 1.3}

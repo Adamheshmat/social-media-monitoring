@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "roberta not trained on tweets", "seed": 42, "settings": {"base": "FacebookAI/roberta-base"}, "val_macro_f1": 0.8143122832977906, "val_accuracy": 0.8590760615958936, "minutes": 6.9}

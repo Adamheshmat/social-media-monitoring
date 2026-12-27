@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "two layers", "seed": 44, "settings": {"layers": 2}, "val_macro_f1": 0.7529159851784683, "val_accuracy": 0.7993467102193187, "minutes": 3.0}

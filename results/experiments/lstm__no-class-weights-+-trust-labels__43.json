@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "no class weights + trust labels", "seed": 43, "settings": {"balance": false, "trust_labels": true}, "val_macro_f1": 0.7602850676611105, "val_accuracy": 0.8180121325244983, "minutes": 1.9}

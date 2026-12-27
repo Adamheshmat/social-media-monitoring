@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "all three", "seed": 44, "settings": {"balance": false, "trust_labels": true, "smoothing": 0.1}, "val_macro_f1": 0.8252398222724632, "val_accuracy": 0.8651423238450769, "minutes": 6.7}

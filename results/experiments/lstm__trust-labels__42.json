@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "trust labels", "seed": 42, "settings": {"trust_labels": true}, "val_macro_f1": 0.7544467375578034, "val_accuracy": 0.8054129724685021, "minutes": 2.0}

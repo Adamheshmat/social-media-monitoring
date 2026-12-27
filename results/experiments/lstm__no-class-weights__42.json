@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "no class weights", "seed": 42, "settings": {"balance": false}, "val_macro_f1": 0.760805197256517, "val_accuracy": 0.8166122258516099, "minutes": 1.8}

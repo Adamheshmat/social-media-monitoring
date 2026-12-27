@@ -1,0 +1,1 @@
+{"model": "reason-roberta", "trial": "label smoothing", "seed": 42, "settings": {"smoothing": 0.1}, "val_macro_f1": 0.6333735752324549, "val_accuracy": 0.6698529411764705, "minutes": 4.3}

@@ -1,0 +1,1 @@
+{"model": "roberta", "trial": "first version", "seed": 42, "settings": {}, "val_macro_f1": 0.8171045914545637, "val_accuracy": 0.859542697153523, "minutes": 8.0}

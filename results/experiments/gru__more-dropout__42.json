@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "more dropout", "seed": 42, "settings": {"dropout": 0.6}, "val_macro_f1": 0.734647563971108, "val_accuracy": 0.7718152123191787, "minutes": 2.2}

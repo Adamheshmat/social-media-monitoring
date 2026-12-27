@@ -72,6 +72,7 @@ def load_mentions():
         "sentiment": raw.airline_sentiment,
         "confidence": raw.airline_sentiment_confidence,
         "reason": raw.negativereason.map(REASONS),
+        "reason_confidence": raw.negativereason_confidence,
         "created": pd.to_datetime(raw.tweet_created, utc=True).dt.tz_convert("US/Eastern"),
         "location": raw.tweet_location,
         "timezone": raw.user_timezone,
@@ -86,6 +87,11 @@ def load_splits(seed=42):
     train, rest = train_test_split(df, test_size=0.30, stratify=strata, random_state=seed)
     val, test = train_test_split(rest, test_size=0.50, stratify=strata[rest.index], random_state=seed)
     return {"train": train, "val": val, "test": test}
+
+
+def label_trust(frame, target):
+    """How far to trust each label: the share of agreement among the people who labelled it."""
+    return frame["reason_confidence" if target == "reason" else "confidence"].to_numpy(dtype="float32")
 
 
 def for_task(splits, task):

@@ -7,9 +7,10 @@ import torch
 from sklearn.metrics import f1_score
 from sklearn.utils.class_weight import compute_class_weight
 from torch import nn
+from torch.nn.functional import cross_entropy
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence, pad_sequence
 
-from .data import ROOT
+from .data import ROOT, label_trust
 
 GLOVE_CACHE = ROOT / "data" / "glove_vocab.npz"
 TOKEN = re.compile(r"<\w+>|\w+|[^\w\s]")
@@ -51,21 +52,30 @@ def glove_matrix(vocab):
 
 
 class RNNClassifier(nn.Module):
-    def __init__(self, kind, matrix, n_labels, hidden=128, dropout=0.4):
+    def __init__(self, kind, matrix, n_labels, hidden=128, dropout=0.4, layers=1, pooling="max",
+                 freeze=False):
         super().__init__()
         self.embedding = nn.Embedding.from_pretrained(
-            torch.as_tensor(matrix), freeze=False, padding_idx=0)
+            torch.as_tensor(matrix), freeze=freeze, padding_idx=0)
         cell = {"lstm": nn.LSTM, "gru": nn.GRU}[kind]
-        self.rnn = cell(matrix.shape[1], hidden, batch_first=True, bidirectional=True)
+        self.rnn = cell(matrix.shape[1], hidden, num_layers=layers, dropout=dropout if layers > 1 else 0,
+                        batch_first=True, bidirectional=True)
+        self.pooling = pooling
+        self.attention = nn.Linear(hidden * 2, 1) if pooling == "attention" else None
         self.dropout = nn.Dropout(dropout)
         self.output = nn.Linear(hidden * 2, n_labels)
 
     def forward(self, ids, lengths):
         packed = pack_padded_sequence(self.dropout(self.embedding(ids)), lengths,
                                       batch_first=True, enforce_sorted=False)
-        states, _ = pad_packed_sequence(self.rnn(packed)[0], batch_first=True,
-                                        padding_value=float("-inf"))
-        return self.output(self.dropout(states.max(dim=1).values))  # max-pool over words
+        states, _ = pad_packed_sequence(self.rnn(packed)[0], batch_first=True)
+        padding = (torch.arange(states.shape[1]) >= lengths[:, None])[:, :, None]
+        if self.pooling == "attention":
+            scores = self.attention(torch.tanh(states)).masked_fill(padding, float("-inf"))
+            pooled = (states * scores.softmax(dim=1)).sum(dim=1)
+        else:
+            pooled = states.masked_fill(padding, float("-inf")).max(dim=1).values
+        return self.output(self.dropout(pooled))
 
 
 def encode(texts, vocab):
@@ -83,17 +93,19 @@ def predict_probs(model, sequences, batch_size=256):
     return torch.cat(out).numpy()
 
 
-def train(splits, target, labels, kind, seed=42, epochs=15, patience=3, batch_size=64):
+def train(splits, target, labels, kind, seed=42, epochs=15, patience=3, batch_size=64,
+          trust_labels=False, balance=True, **model_options):
     torch.manual_seed(seed)
     vocab = build_vocab(splits["train"].clean)
     matrix, _ = glove_matrix(vocab)
-    model = RNNClassifier(kind, matrix, len(labels))
+    model = RNNClassifier(kind, matrix, len(labels), **model_options)
     x = {k: encode(v.clean, vocab) for k, v in splits.items()}
     y = {k: v[target].map(labels.index).to_numpy() for k, v in splits.items()}
     y_train = torch.as_tensor(y["train"])
     weights = compute_class_weight("balanced", classes=np.arange(len(labels)), y=y["train"])
-    loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32))
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    weights = torch.tensor(weights if balance else np.ones(len(labels)), dtype=torch.float32)
+    trust = torch.tensor(label_trust(splits["train"], target)) if trust_labels else torch.ones(len(y_train))
+    optimizer = torch.optim.Adam((p for p in model.parameters() if p.requires_grad), lr=1e-3)
 
     best_f1, best_state, history = -1, None, []
     for epoch in range(epochs):
@@ -102,18 +114,20 @@ def train(splits, target, labels, kind, seed=42, epochs=15, patience=3, batch_si
         for idx in torch.randperm(len(y_train)).split(batch_size):
             batch = [x["train"][i] for i in idx]
             logits = model(pad_sequence(batch, batch_first=True), torch.tensor([len(s) for s in batch]))
-            loss = loss_fn(logits, y_train[idx])
+            importance = weights[y_train[idx]] * trust[idx]
+            loss = (cross_entropy(logits, y_train[idx], reduction="none") * importance).sum() / importance.sum()
             optimizer.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
             total += loss.item() * len(idx)
-        f1 = f1_score(y["val"], predict_probs(model, x["val"]).argmax(1), average="macro")
+        val_probs = predict_probs(model, x["val"])
+        f1 = f1_score(y["val"], val_probs.argmax(1), average="macro")
         history.append({"epoch": epoch + 1, "train_loss": total / len(y_train), "val_f1": f1})
         print(f"{kind} seed {seed} epoch {epoch + 1}: loss {total / len(y_train):.3f} val macro-F1 {f1:.3f}", flush=True)
         if f1 > best_f1:
-            best_f1, best_state = f1, {k: v.clone() for k, v in model.state_dict().items()}
+            best_f1, best_val, best_state = f1, val_probs, {k: v.clone() for k, v in model.state_dict().items()}
         elif epoch + 1 - max(history, key=lambda h: h["val_f1"])["epoch"] >= patience:
             break
     model.load_state_dict(best_state)
-    return {"val_f1": best_f1, "probs": predict_probs(model, x["test"]), "history": history}
+    return {"val_f1": best_f1, "probs": predict_probs(model, x["test"]), "history": history, "val_probs": best_val}

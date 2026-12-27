@@ -1,0 +1,1 @@
+{"model": "lstm", "trial": "two layers", "seed": 43, "settings": {"layers": 2}, "val_macro_f1": 0.746514903285679, "val_accuracy": 0.8054129724685021, "minutes": 1.9}

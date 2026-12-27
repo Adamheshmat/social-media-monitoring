@@ -1,0 +1,1 @@
+{"model": "gru", "trial": "no class weights", "seed": 42, "settings": {"balance": false}, "val_macro_f1": 0.7585245029287374, "val_accuracy": 0.809146056929538, "minutes": 1.0}

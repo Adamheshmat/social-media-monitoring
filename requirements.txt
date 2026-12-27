@@ -1,0 +1,11 @@
+torch>=2.4
+transformers>=4.56
+scikit-learn>=1.5
+pandas>=2.2
+matplotlib>=3.9
+streamlit>=1.50
+plotly>=5.24
+gensim>=4.3
+nbconvert>=7.16
+ipykernel>=6.29
+pytest>=8.0

@@ -63,6 +63,11 @@ ROBERTA = {
 REASON = {k: ROBERTA[k] for k in ("first version", "trust labels", "no class weights", "label smoothing",
                                   "learning rate 3e-5")}
 REASON["trust labels + label smoothing"] = {"trust_labels": True, "smoothing": 0.1}  # second round
+REASON["start from sentiment model"] = {"base": SENTIMENT_START}  # third round
+REASON["six epochs"] = {"epochs": 6}
+# Fourth round: combine the three best single changes, as that is what worked for sentiment.
+REASON["sentiment start + trust labels"] = {"base": SENTIMENT_START, "trust_labels": True}
+REASON["sentiment start + trust labels + six epochs"] = {"base": SENTIMENT_START, "trust_labels": True, "epochs": 6}
 SUITES = {"lstm": ("sentiment", RNN, [42, 43, 44]), "gru": ("sentiment", RNN, [42, 43, 44]),
           "roberta": ("sentiment", ROBERTA, [42]), "reason-roberta": ("reason", REASON, [42])}
 

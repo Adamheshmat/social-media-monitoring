@@ -22,7 +22,7 @@ answer in 88% of 2,713 Skytrax reviews. Its mistakes are mostly happy reviewers 
 
 **How the settings were chosen.** `experiments.py` compares every setup on validation data only; the scores are in
 `results/experiments.csv`. Tuning clearly helped the LSTM and GRU on the test set. RoBERTa's gain there (0.828 to
-0.832) is too small to be certain.
+0.832) is too small to be certain, and so is the complaint-reason model's (0.607 to 0.613).
 
 **Tried and dropped.** Predicting who a reviewer travels with reached only 0.477 macro F1. We had
 set 0.60 as the minimum, so the dashboard shows only what reviewers stated themselves.
@@ -39,7 +39,7 @@ pip install -r requirements.txt
 **Get the models** (one of these):
 
 ```bash
-gh release download v1.1 --pattern models.zip && unzip models.zip   # trained models, about 440 MB
+gh release download v1.2 --pattern models.zip && unzip models.zip   # trained models, about 440 MB
 python train.py roberta reason-roberta                              # or train them yourself; a GPU helps
 ```
 

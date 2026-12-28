@@ -24,6 +24,7 @@ SETTINGS = {
     "gru": {"balance": False},
     "roberta": {"base": "cardiffnlp/twitter-roberta-base-sentiment-latest",
                 "balance": False, "trust_labels": True, "smoothing": 0.1},
+    "reason-roberta": {"base": "cardiffnlp/twitter-roberta-base-sentiment-latest", "trust_labels": True},
     "traveller-roberta": {"max_length": 256, "epochs": 6, "batch_size": 16},  # reviews are long
 }
 

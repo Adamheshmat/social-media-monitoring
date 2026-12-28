@@ -1,0 +1,1 @@
+{"model": "reason-roberta", "trial": "six epochs", "seed": 43, "settings": {"epochs": 6}, "val_macro_f1": 0.635443800194595, "val_accuracy": 0.6735294117647059, "minutes": 6.4}

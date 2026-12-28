@@ -1,0 +1,1 @@
+{"model": "reason-roberta", "trial": "sentiment start + trust labels + six epochs", "seed": 42, "settings": {"base": "cardiffnlp/twitter-roberta-base-sentiment-latest", "trust_labels": true, "epochs": 6}, "val_macro_f1": 0.64323648512658, "val_accuracy": 0.6882352941176471, "minutes": 6.4}
